@@ -94,8 +94,12 @@ below are file offsets of the carved image.
   (`3` for 1 Mbit/s, `4` for 2 Mbit/s) and waits 1000 or 2100 timer units.
 - `0xfa38` and `0x11220` call `0xebda`.
 
-Inferred, not confirmed: this looks like the register use of an nRF52 Enhanced ShockBurst radio
-driver. Whether this image runs the BLE link to the devices or something else is still unknown.
+- The chip identity checks read the factory configuration word at `0x10000130` and compare it
+  against fixed values (`6`, `8`, `10`, `13`, `15`, `0xffffffff`). The family is consistent with an
+  nRF52 part. The exact part is unknown.
+- No cryptographic constant was found in the two readable images: seven known constants, each
+  in three encodings, zero hits (`scripts/crypto_probe.py`). The BLE and pairing code with
+  public key cryptography is therefore not in these two images in plain form.
 
 ## 4. Update procedure
 
@@ -145,10 +149,12 @@ python3 -I ghidra_annotate_literals.py C548_00.00_B0112_img.bin /mnt/data/rea/ou
 
 ## 7. Not done yet
 
-- Disassembly of the pairing and key storage code in the readable images.
 - Identify which image holds the BLE stack and where the link keys are stored.
-- A BLE scan with a device in Bolt mode.
-- Radio capture between a device and the receiver.
+- Explain the data tables at `0x1b2d0` and `0x1b30f`: the code reads them, but they lie past the
+  end of the readable image (`0x1a590`), so they are not in this file.
+- A BLE scan with a device in Bolt mode. The host Bluetooth adapter found no device with
+  Logitech manufacturer data in an 8 second scan, but the devices were offline.
+- Radio capture between a device and the receiver. The host has no nRF24L01+ or nRF52 hardware.
 
 ## 8. Related public work
 
