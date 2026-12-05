@@ -28,9 +28,9 @@ HID++ register reads over `/dev/hidraw` gave:
 | `0x02` connection state | 5 devices |
 | `0xF1` firmware info | error `0x02` (unsupported) |
 | `0xB5/03`, `0xB5/50` | error `0x0B` |
-| `0xB5/51` | `11 ff 83 b5 51 41 69 b3 5e 6c e6 6f 01 00 01 14 01 00 00 00`, not decoded |
+| `0xB5/51` | Long reply received; device-specific payload omitted |
 
-The serial number and the content of register `0xB5/51` are left out of this repository.
+The later register survey also received successful short replies for `0xC0` and `0xD0` with zero-valued payloads. Its matcher treats error and success frames alike even though they echo the register at different offsets. Do not interpret its `no reply` rows as silence or unsupported registers.
 
 ## 2. Radio link
 
@@ -43,8 +43,7 @@ Observed, from Logitech's product page
 - Devices are pre-paired to their receiver in the factory.
 - Logitech describes Bolt as a closed system: the receiver connects only with Logi Bolt products.
 
-Unknown: whether a device in Bolt mode accepts pairing with a host that is not a genuine Bolt
-receiver. An ESP32 acting as a BLE central would answer this in a short test.
+Unknown: whether a device in Bolt mode accepts pairing with a receiver other than a genuine Bolt receiver. A successful ordinary Bluetooth pairing or an advertisement seen during a scan does not answer that question.
 
 ## 3. Firmware images
 
@@ -97,19 +96,10 @@ below are file offsets of the carved image.
 - The chip identity checks read the factory configuration word at `0x10000130` and compare it
   against fixed values (`6`, `8`, `10`, `13`, `15`, `0xffffffff`). The family is consistent with an
   nRF52 part. The exact part is unknown.
-- No cryptographic constant was found in the two readable images: seven known constants, each
-  in three encodings, zero hits (`scripts/crypto_probe.py`). The BLE and pairing code with
-  public key cryptography is therefore not in these two images in plain form.
-- AES runs in the radio chip's hardware engine, which explains the missing AES tables in the
-  code. Functions at `0x14c9c` and `0x14db4` in application `MPR05.03_B0020` drive the registers at
-  `0x4000e000` and `0x4000e504` (ECB peripheral of the nRF52). Each call encrypts one 16-byte block
-  with a 16-byte key. Both key and block are copied in reverse byte order before the call.
-- `0xf6c4` derives three bytes from a key and a 6-byte record: it fills the rest of a 16-byte
-  block with zeros, encrypts once and takes the last three bytes of the result. `0xf668` checks
-  such a record. The records are the per-device entries at `0x20000ad2 + slot * 6 + 0x10b`.
-- `0x10a10` applies the same single-block encryption to 16 bytes, key first. `0xdb0c` feeds the
-  16 bytes copied from the factory device identifier into it, with two constants from the data
-  area past the image end (`0x1b26a`, `0x1b2b0`). The constants are not in the image file.
+- The constant probe found none of its seven patterns in either readable image. This does not establish that BLE or pairing code is absent.
+- In the distributed `MPR05.03_B0020` application, one routine sets the two high address bits to `01`, applies a single 16-byte hardware cipher operation, and places three result bytes in a six-byte address. This is consistent with generating a Bluetooth LE resolvable private address. It is not evidence that the value used to generate the address is a link encryption key.
+
+**Address check for `MPR05.03_B0020`.** Host REA 6.10.1 opened the carved image with SHA-256 `9cce951d5c59e64312a52153ebfb52967f109e16dd1303205519482ed3501410`. The vector at file offset 4 contains `0x16d2d`. After masking the Thumb bit, a load base of `0x1000` maps reset to file offset `0x15d2c`. Independent Thumb disassembly on the host shows startup code that writes MSP there. A zero base points instead into a conditional path that already expects a valid argument. This supports `0x1000` for this image; absolute pointers must not be compared directly with file size. The earlier conclusion that constants were missing from the file is withdrawn. This is file analysis, not a read of flash from the attached receiver.
 
 ## 4. Update procedure
 
@@ -126,10 +116,8 @@ Observed, from the README of https://github.com/FelixStopa/BoltUpdateTool:
 Inferred, not tested:
 
 - BLE itself is available on ESP32 with NimBLE in ESP-IDF.
-- A replacement Bolt receiver needs the Secure Connections Level 4 bond that each device shares
-  with its original receiver. No way to obtain or recreate that bond has been found.
-- A separate route is an ESP32 acting as a Bluetooth HID host, with devices in their normal
-  Bluetooth mode. Not tested.
+- A new receiver can establish its own bond if the peripheral accepts fresh pairing. Whether a Logitech device will accept the prototype in Bolt mode is unknown. The existing bond is not needed to test fresh pairing.
+- The first functional test is a BLE-to-USB HID bridge, not a Bolt clone. Use a board with BLE and native USB device support, such as an ESP32-S3. Pair an owned device in ordinary Bluetooth mode on a spare channel. Count the test as passed only when the computer receives the manually generated key press and release (or mouse movement) over the board's USB port, and again after reconnecting. Preserve the existing Bolt channel. No such test has been run.
 
 ## 6. Tools on the analysis host
 
@@ -159,11 +147,9 @@ python3 -I ghidra_annotate_literals.py C548_00.00_B0112_img.bin /mnt/data/rea/ou
 
 ## 7. Not done yet
 
-- Identify which image holds the BLE stack and where the link keys are stored.
-- Explain the data tables at `0x1b2d0` and `0x1b30f`: the code reads them, but they lie past the
-  end of the readable image (`0x1a590`), so they are not in this file.- A BLE scan with a device in Bolt mode. The host Bluetooth adapter found no device with
-  Logitech manufacturer data in an 8 second scan, but the devices were offline.
-- Radio capture between a device and the receiver. The host has no nRF24L01+ or nRF52 hardware.
+- Validate the flash mapping for each distributed image independently before interpreting absolute cross-references. The base-zero Ghidra export above records the first run, not a validated memory map.
+- Test one awake peripheral on a spare channel. The earlier eight-second BLE scan, while the paired devices were offline, does not answer the compatibility question.
+- Verify delivery of real HID input and reconnection, first in direct Bluetooth mode. Report Bolt interoperability separately.
 
 ## 8. Related public work
 
