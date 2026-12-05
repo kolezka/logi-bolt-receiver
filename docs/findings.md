@@ -32,6 +32,22 @@ HID++ register reads over `/dev/hidraw` gave:
 
 The later register survey also received successful short replies for `0xC0` and `0xD0` with zero-valued payloads. Its matcher treats error and success frames alike even though they echo the register at different offsets. Do not interpret its `no reply` rows as silence or unsupported registers.
 
+### USB reference for the ESP32 prototype
+
+The three report descriptors read from Linux sysfs matched the saved files byte for byte by SHA-256. These are **USB report-protocol** sizes, not Bluetooth report lengths or USB boot-protocol lengths. Each interrupt IN endpoint advertises 64 bytes and a 1 ms polling interval at full speed; neither number states how often a peripheral sends input.
+
+| USB interface / IN endpoint | Input reports, including ID if present | Output reports |
+|---|---|---|
+| 0 / `0x81`, keyboard | 16 bytes, no ID: 8 modifier bits and 120 key bits | 1 byte: 5 LED bits and padding |
+| 1 / `0x82`, mouse and controls | ID `0x02`: 9 bytes (buttons, X/Y, wheel, pan); `0x03`: 5 bytes (consumer); `0x04`: 2 bytes (system) | None in this descriptor |
+| 2 / `0x83`, vendor | ID `0x10`: 7 bytes; `0x11`: 20 bytes | Same IDs and lengths |
+
+`uv run tests/test_reference_hid.py -v` checks the saved descriptors and decodes synthetic modifier press/release frames in memory. It does not open a device. In particular, bit 1 of byte 0 is Left Shift and bit 6 is Right Alt. `hid-parser` 0.1.0 agreed on lengths but reversed those two single-bit fixtures; the test uses `hid-tools` 0.8.
+
+For a keyboard-only prototype, decode the paired peripheral's own BLE report map and emit a keyboard report matching the prototype's USB descriptor. A standard 8-byte boot keyboard report is not interchangeable with the receiver's 16-byte report bitmap. The first test does not need the vendor interface.
+
+Espressif lists ESP32-S3 for both the [BLE HID host](https://github.com/espressif/esp-idf/tree/v5.4.2/examples/bluetooth/esp_hid_host) and [USB HID device](https://github.com/espressif/esp-idf/tree/v5.4.2/examples/peripherals/usb/device/tusb_hid) examples in ESP-IDF v5.4.2. The examples are separate, not a tested bridge. Do not count the USB demo's automatic keystroke or the BLE demo's connection to the last scan result as a pass. Select the intended peripheral and require a physical press and release visible on the prototype's USB input device, including after reconnecting.
+
 ## 2. Radio link
 
 Observed, from Logitech's product page
