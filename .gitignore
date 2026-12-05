@@ -1,0 +1,10 @@
+# Logs and scratch output
+*.log
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# Downloaded vendor firmware and unpacked copies: re-fetch with the sources listed in docs/findings.md
+downloads/
+extracted/
