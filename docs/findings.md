@@ -117,6 +117,8 @@ below are file offsets of the carved image.
 
 **Address check for `MPR05.03_B0020`.** Host REA 6.10.1 opened the carved image with SHA-256 `9cce951d5c59e64312a52153ebfb52967f109e16dd1303205519482ed3501410`. The vector at file offset 4 contains `0x16d2d`. After masking the Thumb bit, a load base of `0x1000` maps reset to file offset `0x15d2c`. Independent Thumb disassembly on the host shows startup code that writes MSP there. A zero base points instead into a conditional path that already expects a valid argument. This supports `0x1000` for this image; absolute pointers must not be compared directly with file size. The earlier conclusion that constants were missing from the file is withdrawn. This is file analysis, not a read of flash from the attached receiver.
 
+**Independent check on `00.00_B0112`.** With a load base of `0x1000`, its reset vector `0x16d25` maps to payload offset `0x15d24`. Both readable packages start their reset code with the same eight bytes at their respective offsets. In the older image the nonzero mapping reaches stack-pointer initialization, whereas the zero mapping lands on an argument check. These observations support the same load base for both readable packages; they do not establish the layout of the opaque packages.
+
 ## 4. Update procedure
 
 Observed, from the README of https://github.com/FelixStopa/BoltUpdateTool:
@@ -133,7 +135,7 @@ Inferred, not tested:
 
 - BLE itself is available on ESP32 with NimBLE in ESP-IDF.
 - A new receiver can establish its own bond if the peripheral accepts fresh pairing. Whether a Logitech device will accept the prototype in Bolt mode is unknown. The existing bond is not needed to test fresh pairing.
-- The first functional test is a BLE-to-USB HID bridge, not a Bolt clone. Use a board with BLE and native USB device support, such as an ESP32-S3. Pair an owned device in ordinary Bluetooth mode on a spare channel. Count the test as passed only when the computer receives the manually generated key press and release (or mouse movement) over the board's USB port, and again after reconnecting. Preserve the existing Bolt channel. No such test has been run.
+- The acceptance test for a replacement is fresh pairing through the Bolt receiver workflow, physical input over the prototype's USB port and input again after reconnecting without re-pairing. Direct Bluetooth pairing with a computer is neither required nor sufficient. The [host-side reference](bolt-pairing.md) separates software tests from evidence that needs physical hardware.
 
 ## 6. Tools on the analysis host
 
@@ -163,9 +165,9 @@ python3 -I ghidra_annotate_literals.py C548_00.00_B0112_img.bin /mnt/data/rea/ou
 
 ## 7. Not done yet
 
-- Validate the flash mapping for each distributed image independently before interpreting absolute cross-references. The base-zero Ghidra export above records the first run, not a validated memory map.
+- Rebuild any absolute cross-reference analysis using the supported `0x1000` mapping for the two readable packages. The base-zero Ghidra export above records the historical first run, not the validated mapping.
 - Test one awake peripheral on a spare channel. The earlier eight-second BLE scan, while the paired devices were offline, does not answer the compatibility question.
-- Verify delivery of real HID input and reconnection, first in direct Bluetooth mode. Report Bolt interoperability separately.
+- Verify the new slot, physical input and reconnection after fresh Bolt pairing. Until then, report emulator and USB format checks separately from Bolt interoperability.
 
 ## 8. Related public work
 
