@@ -8,13 +8,18 @@ import subprocess
 import tempfile
 import time
 
-MARKER = b"keyboard: In-memory press and disconnect passed; no radio or USB transport"
+MARKERS = {
+    "keyboard": b"keyboard: In-memory press and disconnect passed; no radio or USB transport",
+    "central-profile": b"profile: SC-only configuration and synthetic link checks passed; radio not started",
+}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("flash", type=Path, help="Merged flash including bootloader and partition table")
+    parser.add_argument("--project", choices=MARKERS, default="keyboard")
     args = parser.parse_args()
+    marker = MARKERS[args.project]
     with tempfile.TemporaryDirectory() as work:
         cmd = ["idf.py", "qemu", "--flash-file", str(args.flash.resolve(strict=True)),
                "--efuse-file", f"{work}/efuse.bin", "--qemu-extra-args=-nic none -snapshot"]
@@ -30,7 +35,7 @@ def main():
                     if not chunk:
                         break
                     output.extend(chunk)
-                    if MARKER in output:
+                    if marker in output:
                         print(output.decode(errors="replace"), flush=True)
                         return
                     if len(output) > 1024 * 1024:

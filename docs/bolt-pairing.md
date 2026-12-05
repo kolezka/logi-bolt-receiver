@@ -13,12 +13,15 @@ Source: installed Solaar 1.1.20 (distribution package `1.1.20-2`). This is **cli
 | User confirmation | Solaar describes the keyboard or mouse confirmation requested for that candidate and waits for further receiver events. | A prompt alone does not establish that the user acted or that the radio link authenticated. |
 | Completion | In the pairing-status handler, a successful completion triggers registration of the reported slot. An error clears the new-device result. The CLI has a separate connection-notification path as well. | Closing the window is not sufficient. Neither a CLI message nor a simulated slot proves a new bond on hardware. |
 
-## Four tests with no receiver access
+## Seven tests with no receiver access
 
-[`checks/solaar_pairing.py`](../checks/solaar_pairing.py) calls the installed Solaar code with an in-memory receiver. The first three cases use its notification dispatcher. The fourth runs its CLI function with a simulated discovery timeout and transport calls replaced. Hardware discovery, HID traffic and real passkeys are not used.
+[`checks/solaar_pairing.py`](../checks/solaar_pairing.py) calls the installed Solaar code with an in-memory receiver. Three discovery tests pass synthetic fragments through `base.make_notification` and the real receiver dispatcher. Three status tests use the dispatcher, and one runs the CLI with a simulated discovery timeout. Hardware discovery, HID traffic and real passkeys are not used.
 
 | Case | Observed result |
 |---|---|
+| Name and identity with the same discovery counter, either arrival order | Both populate one candidate, with no pair request and no slot registration. |
+| Name from another counter with the same low byte arrives in between | That name is not attached to the candidate. A later name with the full matching counter is accepted. |
+| A new discovery window opens | Counter, address, authentication and name are cleared; a new name can be tracked without registering anything. |
 | Completion without error, synthetic slot 3 | The receiver mock's registration method is called once with slot 3; its returned object becomes `new_device`. |
 | Window closes without completion | No error, but also no registration or new device. |
 | Completion-shaped status carrying a timeout | Error is `device timeout`; nothing is registered. |
@@ -30,7 +33,7 @@ Run on Linux with the distribution's Solaar package installed. This separate che
 python3 -IB checks/solaar_pairing.py -v
 ```
 
-The reference run passed all four cases as an unprivileged user in a service with `PrivateDevices=yes`, `PrivateNetwork=yes` and a read-only system. These are characterization tests of this Solaar version, not tests of Logitech firmware.
+The reference run passed all seven cases as an unprivileged user in a service with `PrivateDevices=yes`, `PrivateNetwork=yes` and a read-only system. These are characterization tests of this Solaar version, not tests of Logitech firmware.
 
 ## Acceptance on hardware (not run)
 

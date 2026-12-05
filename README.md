@@ -14,6 +14,8 @@ Goal: fresh pairing with a Bolt peripheral through the prototype, followed by US
 | `scripts/` | Firmware extraction and image inspection helpers |
 | [Host-side Bolt pairing](docs/bolt-pairing.md) | What Solaar requests and what counts as success |
 | [Keyboard prototype](prototype/README.md) | Tested report translation and a bootable ESP32-S3 smoke app without radio or USB drivers |
+| [Central security profile](checks/central_profile/README.md) | No-radio ESP32-S3 build and emulator check for LE Secure Connections settings |
+| [Stock S122 comparison](docs/findings.md#exact-stock-match-for-the-older-c548-body) | Byte-level identification of the older published firmware body |
 | `tests/`, `checks/` | Offline descriptor, bridge and Solaar host checks |
 
 ## Not included

@@ -150,7 +150,22 @@ The 21 matches are not 21 independent stack builds: they contain **five distinct
 
 **Comparison:** in the [third-party 5.03 release](https://github.com/FelixStopa/BoltUpdateTool/releases/tag/firmware-5.03), the member labelled `app_MPR05.03_B0020` contains the S122 structure and FWID `0x013e`. The *other* member carries `00.00_B013E` in its name but has prefix `01 03` and no marker at the tested offset. Its candidate address field is `0x1c000`, the same value as the size field in both C548 SoftDevice structures. This makes the opaque member a **candidate** for the main application, not a decoded or authenticated copy of it. The comparison does not imply the updater flashed files to the wrong place. Do not rename or flash files to test the inference.
 
-For ESP32 interoperability, use the clear member as a reference for the Nordic stack, not as evidence of Logitech's pairing policy. A useful next offline check is a comparison with an independently sourced stock S122 image of the same version. Agreement would narrow the search; it still would not demonstrate a successful fresh Bolt pairing.
+### Exact stock match for the older C548 body
+
+**Result:** all **107,628 of 107,628 bytes** of the declared `00.00_B0112.dfu` body match the corresponding addressed bytes of Nordic's public S122 8.1.1 release. No missing addresses, zero mismatches. This is stronger than the metadata comparison above. The old radio routines in this interval are present in the stock Nordic stack. They are not evidence of a Logitech-specific pairing implementation.
+
+| Input | SHA-256 |
+|---|---|
+| [Nordic 8.1.1 ZIP](https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/softdevices/s122/s122nrf52811.zip), linked from the [official listing](https://www.nordicsemi.com/Products/Development-software/S122/Download) | `2867d5ebc14a3064b6f47eac0e04b6221844b3d4455caaa7a58180cc297b997e` |
+| `s122_nrf52_8.1.1_softdevice.hex` in that ZIP | `a88b375f02426a2002bb4f699cc337bf9bbb4e7aea3854bf0f31cb9cc91ed2ca` |
+| Logitech `00.00_B0112.dfu` | `c34e24afefa129973747553c8bb060fcad07c3a198208733c8fcd63cbf141820` |
+| Each compared byte sequence | `0f1cd89cbe99ab52ec1fde5b44063582260855c47d7c9d83b3c50229d5105854` |
+
+The HEX explicitly covers `[0x1000, 0x1b46c)`. Compare it with the DFU beginning at file byte 32. The 32-byte wrapper and 292 trailing DFU bytes are outside the claim, as are 2,904 other addressed bytes in the Nordic HEX below `0x1000`. An independent check used GNU binutils on the analysis host to inspect the HEX sections, convert them, and compare the interval with `cmp`. The aligned comparison passed; shifting the DFU start by one byte failed. REA identified the previously carved file on that host; the file comparison was done by the two independent decoders, not by REA or a flash dump.
+
+To reproduce, supply your own copies: `uv run checks/stock_s122.py 00.00_B0112.dfu s122_nrf52_8.1.1.zip`. The check pins the reference ZIP, requires the complete addressed interval, and compares the body, not the wrapper. No vendor files are in the repository.
+
+**Limit:** the newer clear file identifies **8.1.2**, not 8.1.1. It is not covered by this stock-match result. Comparing different revisions cannot identify proprietary additions. The opaque application candidate and the peripheral's behavior during fresh Bolt pairing remain unverified.
 
 ## 4. Update procedure
 
@@ -164,9 +179,7 @@ Observed, from the README of https://github.com/FelixStopa/BoltUpdateTool:
 
 ## 5. ESP32 receiver: what blocks it
 
-Inferred, not tested:
-
-- BLE itself is available on ESP32 with NimBLE in ESP-IDF.
+- The [ESP32-S3 security-profile probe](../checks/central_profile/README.md) builds with ESP-IDF 5.4.2 and runs in QEMU. The linked NimBLE configuration requested LE Secure Connections Only and level 4. The real target compiler rejected separate profile changes enabling legacy pairing, enabling debug keys, disabling SC-only, or lowering level 4 to 3. This checks software settings, not the security or compatibility of a radio link.
 - A new receiver can establish its own bond if the peripheral accepts fresh pairing. Whether a Logitech device will accept the prototype in Bolt mode is unknown. The existing bond is not needed to test fresh pairing.
 - The acceptance test for a replacement is fresh pairing through the Bolt receiver workflow, physical input over the prototype's USB port and input again after reconnecting without re-pairing. Direct Bluetooth pairing with a computer is neither required nor sufficient. The [host-side reference](bolt-pairing.md) separates software tests from evidence that needs physical hardware.
 

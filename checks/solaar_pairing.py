@@ -37,6 +37,53 @@ class SolaarPairingTest(unittest.TestCase):
                                 data=bytes([error]) + bytes(6) + bytes([slot]))
         self.assertTrue(notifications.process(self.receiver, event))
 
+    def discovery_fragment(self, counter, fragment, name=b"Fixture"):
+        data = bytearray(16)
+        data[0:2] = bytes([counter >> 8, fragment])
+        if fragment == 0:
+            data[3] = 1
+            data[6:12] = bytes(range(1, 7))  # Synthetic identity, never sent to a device.
+            data[14] = 1
+        else:
+            data[2] = len(name)
+            data[3:3 + len(name)] = name
+        event = pair.base.make_notification(0x11, 0xff, bytes([Registers.DEVICE_DISCOVERY_NOTIFICATION,
+                                                               counter & 0xff]) + data)
+        return notifications.process(self.receiver, event)
+
+    def test_name_and_identity_join_in_either_order_without_pairing(self):
+        for order in [(0, 1), (1, 0)]:
+            with self.subTest(order=order):
+                self.receiver = ModelReceiver()
+                for fragment in order:
+                    self.assertTrue(self.discovery_fragment(0x0123, fragment))
+                state = self.receiver.pairing
+                self.assertEqual((state.counter, state.device_name), (0x0123, "Fixture"))
+                self.assertEqual((state.device_address, state.device_authentication), (bytes(range(1, 7)), 1))
+                self.receiver.pair_device.assert_not_called()
+                self.receiver.register_new_device.assert_not_called()
+
+    def test_interleaved_name_is_not_attributed_to_selected_candidate(self):
+        self.assertTrue(self.discovery_fragment(0x0123, 0))
+        self.discovery_fragment(0x0223, 1, b"Other")
+        self.assertIsNone(self.receiver.pairing.device_name)
+        self.assertTrue(self.discovery_fragment(0x0123, 1))
+        self.assertEqual(self.receiver.pairing.device_name, "Fixture")
+        self.receiver.register_new_device.assert_not_called()
+
+    def test_new_discovery_window_starts_without_previous_candidate(self):
+        self.assertTrue(self.discovery_fragment(0x0123, 0))
+        self.assertTrue(self.discovery_fragment(0x0123, 1))
+        opened = pair.base.make_notification(0x10, 0xff, bytes([Registers.DISCOVERY_STATUS_NOTIFICATION, 0, 0, 0, 0]))
+        self.assertTrue(notifications.process(self.receiver, opened))
+        state = self.receiver.pairing
+        self.assertTrue(state.discovering)
+        self.assertEqual((state.counter, state.device_address, state.device_authentication, state.device_name),
+                         (None, None, None, None))
+        self.assertTrue(self.discovery_fragment(0x0224, 1, b"Next"))
+        self.assertEqual((state.counter, state.device_name), (0x0224, "Next"))
+        self.receiver.register_new_device.assert_not_called()
+
     def test_completion_registers_reported_slot(self):
         self.status(0)
         self.assertTrue(self.receiver.pairing.lock_open)
