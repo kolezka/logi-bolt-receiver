@@ -65,7 +65,10 @@ Images are not stored here.
 | `MPR05.01_B0010.dfu` (tool 3.2.276959) | 66272 | Not readable: entropy 7.997 over the whole file |
 | `00.00_B0112.dfu` (tool 3.2.276959) | 107952 | Cortex-M vector table and Thumb code from offset 32, high-entropy tail |
 | `bolt_receiver_C548_app_MPR05.03_B0020.dfu` (5.03) | 107968 | Cortex-M vector table and Thumb code from offset 32, layout close to `00.00_B0112` |
-| `bolt_receiver_C548_secondary_00.00_B013E.dfu` (5.03) | 70560 | Not readable: entropy about 7.95 in every 4 KB block |
+| `bolt_receiver_C548_secondary_00.00_B013E.dfu` (5.03) | 70592 | Not readable: entropy about 7.95 in every 4 KB block |
+
+The 32-byte header that precedes each image starts with `01 03` in the two unreadable files and
+`02 01` in the two readable ones. The meaning of the header fields is unknown.
 
 Observed for the two readable images: initial stack pointer `0x20001030`, reset handler at
 `0x16d24` (`00.00_B0112`) and `0x16d2c` (`MPR05.03_B0020`), most exception vectors filled
@@ -74,8 +77,25 @@ with the same default handler.
 Inferred: the processor belongs to the nRF52 family, from peripheral addresses used in the code
 (`0x40001000` and others). The exact part is unknown.
 
-Unknown: the role of each image (application, radio stack, bootloader). The naming of the 5.03
-package suggests an application image and a secondary image, but this was not confirmed.
+Both readable images end with about 48 bytes that look random, then `03 00 00 00` and zeros.
+The role of that tail is unknown.
+
+Observed with Ghidra 12.2 headless on the host, image `00.00_B0112` loaded as a raw binary at
+base 0 with the language `ARM:LE:32:Cortex`: 772 functions, all decompiled. Function offsets
+below are file offsets of the carved image.
+
+- `0x40001000` (RADIO on nRF52) is referenced in 16 functions, from `0xe604` to `0xf0fa`.
+- `0xe730` (radio init) writes the prefix registers `0x40001510`: byte at offset `0x1f` taken from
+  RAM `0x20001060`, bytes `[10]=0x65b`, `[9]=0x103`, `[8]=1`, `[0]=3`.
+- `0xe9b6` maps a channel byte to the FREQUENCY register `0x40001508`. Below `0x0b` the result is
+  `(4 + 2 * channel) & 0xff`, otherwise `(6 + 2 * channel) & 0xff`. Channels `0x25`, `0x26` and
+  `0x27` map to `2`, `0x1a` and `0x50`.
+- `0xebda` starts a transmit or receive: it enables the radio, sets the mode through `0x15414`
+  (`3` for 1 Mbit/s, `4` for 2 Mbit/s) and waits 1000 or 2100 timer units.
+- `0xfa38` and `0x11220` call `0xebda`.
+
+Inferred, not confirmed: this looks like the register use of an nRF52 Enhanced ShockBurst radio
+driver. Whether this image runs the BLE link to the devices or something else is still unknown.
 
 ## 4. Update procedure
 
@@ -97,13 +117,40 @@ Inferred, not tested:
 - A separate route is an ESP32 acting as a Bluetooth HID host, with devices in their normal
   Bluetooth mode. Not tested.
 
-## 6. Not done yet
+## 6. Tools on the analysis host
+
+Observed on the analysis host (a Manjaro desktop on the local network, not part of this repository):
+
+- Ghidra 12.2 is unpacked in `/mnt/data/rea/tools/ghidra_12.2_PUBLIC`. It runs with
+  `JAVA_HOME=/usr/lib/jvm/java-17-openjdk`.
+- REA 6.10.1 runs in a container through `/mnt/data/rea/run-web-mcp-bolt.sh` (source:
+  `scripts/run-web-mcp-bolt-host.sh`). It opens the raw image, but cannot decompile it.
+- REA loads a raw ARM image only as the Ghidra language `ARM:LE:32:v7`. The receiver firmware is
+  Thumb-only, so the decompilation runs directly in Ghidra with `ARM:LE:32:Cortex`.
+- The REA plugin definition on the Mac points to the host launcher over ssh. A plugin update
+  overwrites it.
+
+Workflow, `scripts/ghidra_bolt_post.java` exports one C file per function and
+`scripts/ghidra_annotate_literals.py` adds the values of literal-pool words:
+
+```sh
+cd /mnt/data/rea/tools/ghidra_12.2_PUBLIC/support
+JAVA_HOME=/usr/lib/jvm/java-17-openjdk ./analyzeHeadless /mnt/data/rea/input/logi-bolt-c548 \
+  ghidra-bolt-b0112 -import /mnt/data/rea/input/logi-bolt-c548/C548_00.00_B0112_img.bin \
+  -processor ARM:LE:32:Cortex -cspec default -loader BinaryLoader -loader-baseAddr 0x0 \
+  -scriptPath /mnt/data/rea/input/logi-bolt-c548 \
+  -postScript ghidra_bolt_post.java /mnt/data/rea/output/logi-bolt-ghidra
+python3 -I ghidra_annotate_literals.py C548_00.00_B0112_img.bin /mnt/data/rea/output/logi-bolt-ghidra 0
+```
+
+## 7. Not done yet
 
 - Disassembly of the pairing and key storage code in the readable images.
+- Identify which image holds the BLE stack and where the link keys are stored.
 - A BLE scan with a device in Bolt mode.
 - Radio capture between a device and the receiver.
 
-## 7. Related public work
+## 8. Related public work
 
 - https://github.com/decrazyo/unifying: open re-implementation of the Unifying protocol.
   Unifying is a different, older protocol and does not apply to Bolt.
