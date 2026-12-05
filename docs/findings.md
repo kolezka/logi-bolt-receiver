@@ -119,6 +119,21 @@ below are file offsets of the carved image.
 
 **Independent check on `00.00_B0112`.** With a load base of `0x1000`, its reset vector `0x16d25` maps to payload offset `0x15d24`. Both readable packages start their reset code with the same eight bytes at their respective offsets. In the older image the nonzero mapping reaches stack-pointer initialization, whereas the zero mapping lands on an argument check. These observations support the same load base for both readable packages; they do not establish the layout of the opaque packages.
 
+### Nordic stack metadata in both readable images
+
+The two payloads identify the same Nordic SoftDevice variant, S122. This is stronger evidence than matching radio register addresses. At payload offset `0x2000`, the structure length is 44 bytes. The field positions and widths match Nordic's [S122 SDK header, distributed in an SDK mirror](https://github.com/greenlsi/nrf5-sdk/blob/main/components/softdevice/s122/headers/nrf_sdm.h): the firmware ID is 16 bits, the variant ID is 32 bits and the version is `major * 1000000 + minor * 1000 + patch`. The header defines `SD_VARIANT_ID` as 122. The [Nordic S122 product listing](https://www.nordicsemi.com/Products/Development-software/S122) describes a Bluetooth LE central stack.
+
+| Distribution file | Variant ID | Version field | Decoded version | Firmware ID |
+|---|---:|---:|---|---|
+| `00.00_B0112.dfu` | 122 | 8001001 | 8.1.1 | `0x0112` |
+| `bolt_receiver_C548_app_MPR05.03_B0020.dfu` | 122 | 8001002 | 8.1.2 | `0x013e` |
+
+Both report a SoftDevice size field of `0x1c000`. An independent word read from each carved file on the analysis host matched the variant and version. As a separate byte-content check, split the older candidate body (107628 bytes beginning at DFU byte 32) into 1681 non-overlapping 64-byte windows, excluding its short tail. Of these, 1297 occurred verbatim somewhere in the newer body (107636 bytes from byte 32). This compares data and instructions together; it is not a function similarity percentage.
+
+**Implication for the receiver project:** the newer file is named `app`, yet it contains metadata identifying a revision of the same BLE central stack as the older file. Use contents, not filenames, to classify components. These self-reported fields do not authenticate either file, prove a byte-for-byte match to a stock Nordic release, establish where all Logitech-specific code lives, or show that an ESP32 can complete Bolt pairing. Radio routines in these files should not be labelled a proprietary pairing protocol on the strength of the radio operations alone.
+
+To reproduce without a receiver, run `python3 -I scripts/softdevice_info.py <local-distribution-file>` for each readable DFU. The script prints the complete input hash and public build metadata, refuses unsupported formats and does not print unique-string fields. No vendor firmware is included here.
+
 ## 4. Update procedure
 
 Observed, from the README of https://github.com/FelixStopa/BoltUpdateTool:
