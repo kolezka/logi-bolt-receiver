@@ -100,6 +100,16 @@ below are file offsets of the carved image.
 - No cryptographic constant was found in the two readable images: seven known constants, each
   in three encodings, zero hits (`scripts/crypto_probe.py`). The BLE and pairing code with
   public key cryptography is therefore not in these two images in plain form.
+- AES runs in the radio chip's hardware engine, which explains the missing AES tables in the
+  code. Functions at `0x14c9c` and `0x14db4` in application `MPR05.03_B0020` drive the registers at
+  `0x4000e000` and `0x4000e504` (ECB peripheral of the nRF52). Each call encrypts one 16-byte block
+  with a 16-byte key. Both key and block are copied in reverse byte order before the call.
+- `0xf6c4` derives three bytes from a key and a 6-byte record: it fills the rest of a 16-byte
+  block with zeros, encrypts once and takes the last three bytes of the result. `0xf668` checks
+  such a record. The records are the per-device entries at `0x20000ad2 + slot * 6 + 0x10b`.
+- `0x10a10` applies the same single-block encryption to 16 bytes, key first. `0xdb0c` feeds the
+  16 bytes copied from the factory device identifier into it, with two constants from the data
+  area past the image end (`0x1b26a`, `0x1b2b0`). The constants are not in the image file.
 
 ## 4. Update procedure
 
@@ -151,8 +161,7 @@ python3 -I ghidra_annotate_literals.py C548_00.00_B0112_img.bin /mnt/data/rea/ou
 
 - Identify which image holds the BLE stack and where the link keys are stored.
 - Explain the data tables at `0x1b2d0` and `0x1b30f`: the code reads them, but they lie past the
-  end of the readable image (`0x1a590`), so they are not in this file.
-- A BLE scan with a device in Bolt mode. The host Bluetooth adapter found no device with
+  end of the readable image (`0x1a590`), so they are not in this file.- A BLE scan with a device in Bolt mode. The host Bluetooth adapter found no device with
   Logitech manufacturer data in an 8 second scan, but the devices were offline.
 - Radio capture between a device and the receiver. The host has no nRF24L01+ or nRF52 hardware.
 
