@@ -113,7 +113,7 @@ below are file offsets of the carved image.
   against fixed values (`6`, `8`, `10`, `13`, `15`, `0xffffffff`). The family is consistent with an
   nRF52 part. The exact part is unknown.
 - The constant probe found none of its seven patterns in either readable image. This does not establish that BLE or pairing code is absent.
-- In the distributed `MPR05.03_B0020` application, one routine sets the two high address bits to `01`, applies a single 16-byte hardware cipher operation, and places three result bytes in a six-byte address. This is consistent with generating a Bluetooth LE resolvable private address. It is not evidence that the value used to generate the address is a link encryption key.
+- In the distribution file named `bolt_receiver_C548_app_MPR05.03_B0020.dfu`, one routine sets the two high address bits to `01`, applies a single 16-byte hardware cipher operation, and places three result bytes in a six-byte address. This is consistent with generating a Bluetooth LE resolvable private address. It is not evidence that the value used to generate the address is a link encryption key.
 
 **Address check for `MPR05.03_B0020`.** Host REA 6.10.1 opened the carved image with SHA-256 `9cce951d5c59e64312a52153ebfb52967f109e16dd1303205519482ed3501410`. The vector at file offset 4 contains `0x16d2d`. After masking the Thumb bit, a load base of `0x1000` maps reset to file offset `0x15d2c`. Independent Thumb disassembly on the host shows startup code that writes MSP there. A zero base points instead into a conditional path that already expects a valid argument. This supports `0x1000` for this image; absolute pointers must not be compared directly with file size. The earlier conclusion that constants were missing from the file is withdrawn. This is file analysis, not a read of flash from the attached receiver.
 
@@ -133,6 +133,24 @@ Both report a SoftDevice size field of `0x1c000`. An independent word read from 
 **Implication for the receiver project:** the newer file is named `app`, yet it contains metadata identifying a revision of the same BLE central stack as the older file. Use contents, not filenames, to classify components. These self-reported fields do not authenticate either file, prove a byte-for-byte match to a stock Nordic release, establish where all Logitech-specific code lives, or show that an ESP32 can complete Bolt pairing. Radio routines in these files should not be labelled a proprietary pairing protocol on the strength of the radio operations alone.
 
 To reproduce without a receiver, run `python3 -I scripts/softdevice_info.py <local-distribution-file>` for each readable DFU. The script prints the complete input hash and public build metadata, refuses unsupported formats and does not print unique-string fields. No vendor firmware is included here.
+
+### Cross-check: which file contains the radio stack?
+
+**Reference:** Logitech Firmware Update Tool 3.2.276959 for macOS, ZIP SHA-256 `6bc9abd5c856b66414eb3e06193fd8a27eba2bb11de913d4177080ab24554f25`. Its updater binary distinguishes `FWEntity_MainApplication` from `FWEntity_Softdevice` in its diagnostic strings. Its Qt resource tree contains 47 `.dfu` files across multiple device and receiver models, including C548. All 47 extracted files matched the corresponding resource bytes in the original ZIP.
+
+For each resource, take the candidate body from file byte 32 using the big-endian length at byte 21. Check for the little-endian Nordic marker `0x51b1e5db` at **body** offset `0x2004` before reading the firmware ID (FWID) at `0x200c`. Only then compare the ID with the filename. The filename was not used to select the bodies.
+
+| First two file bytes | DFU files | Marker at tested offset | Name `00.00_B` + four hex digits matching FWID |
+|---|---:|---:|---:|
+| `02 01` | 21 | 21 | 21 |
+| `01 03` | 18 | 0 | Not applicable |
+| `01 01` | 8 | 0 | Not applicable |
+
+The 21 matches are not 21 independent stack builds: they contain **five distinct candidate bodies** by SHA-256. One is S122 `0x0112`, from C548. A missing marker at this offset does not classify an opaque image.
+
+**Comparison:** in the [third-party 5.03 release](https://github.com/FelixStopa/BoltUpdateTool/releases/tag/firmware-5.03), the member labelled `app_MPR05.03_B0020` contains the S122 structure and FWID `0x013e`. The *other* member carries `00.00_B013E` in its name but has prefix `01 03` and no marker at the tested offset. Its candidate address field is `0x1c000`, the same value as the size field in both C548 SoftDevice structures. This makes the opaque member a **candidate** for the main application, not a decoded or authenticated copy of it. The comparison does not imply the updater flashed files to the wrong place. Do not rename or flash files to test the inference.
+
+For ESP32 interoperability, use the clear member as a reference for the Nordic stack, not as evidence of Logitech's pairing policy. A useful next offline check is a comparison with an independently sourced stock S122 image of the same version. Agreement would narrow the search; it still would not demonstrate a successful fresh Bolt pairing.
 
 ## 4. Update procedure
 
