@@ -1,31 +1,32 @@
-# logi-bolt-receiver
+# Logi Bolt receiver research
 
-Reverse engineering notes on the Logi Bolt USB receiver (USB `046d:c548`) and on building a
-receiver replacement on an ESP32.
+This project studies the Logi Bolt USB receiver (`046d:c548`) to find out whether an ESP32-S3 can replace it for an MX Keys Mini. **The prototype is not a working receiver.** It translates keyboard reports in memory but does not pair with a Bolt peripheral or send input to a computer.
 
-Goal: fresh pairing with a Bolt peripheral through the prototype, followed by USB input and reconnection. Direct Bluetooth pairing with a computer is not a prerequisite or a substitute. The keyboard core has run in an ESP32-S3 emulator; nothing here is a working Bolt replacement.
+A replacement must pair with the keyboard on a spare channel, leaving the original pairing intact. The computer must then receive a physical key press and release through the prototype's USB port, both before and after a power cycle, without pairing again. Connecting the keyboard to the computer's own Bluetooth does not count.
 
-## Contents
+## What the evidence shows
 
-| Path | What |
-|---|---|
-| `docs/findings.md` | Findings so far, with sources and open questions |
-| `evidence/` | Report descriptors read from the receiver and a read-only HID++ probe script |
-| `scripts/` | Firmware extraction and image inspection helpers |
-| [Host-side Bolt pairing](docs/bolt-pairing.md) | What Solaar requests and what counts as success |
-| [Keyboard prototype](prototype/README.md) | Tested report translation and a bootable ESP32-S3 smoke app without radio or USB drivers |
-| [Central security profile](checks/central_profile/README.md) | No-radio ESP32-S3 build and emulator check for LE Secure Connections settings |
-| [Stock S122 comparison](docs/findings.md#exact-stock-match-for-the-older-c548-body) | Byte-level identification of the older published firmware body |
-| `tests/`, `checks/` | Offline descriptor, bridge and Solaar host checks |
+| Question | Result | Evidence |
+|---|---|---|
+| What does the receiver expose over USB? | Three HID interfaces: keyboard, mouse and system controls, and a vendor interface for HID++. The keyboard input report is 16 bytes with no report ID. | [Measured report layouts](docs/findings.md#usb-reference-for-the-esp32-prototype) · [Raw descriptors](evidence/) |
+| Is the older radio firmware specific to Bolt? | All 107,628 bytes of the body of `00.00_B0112.dfu` match Nordic S122 8.1.1. The wrapper and trailer were not compared. The newer body identifies as 8.1.2 but has no verified byte-for-byte match. | [Sources, hashes and comparison](docs/findings.md#exact-stock-match-for-the-older-c548-body) |
+| What counts as successful pairing? | Solaar can print `Paired device` even when it registered no device. A new slot, physical input and reconnection are stronger evidence. | [Pairing sequence and hardware test](docs/bolt-pairing.md) |
+| What runs on the ESP32-S3 emulator? | One app converts an eight-byte boot keyboard report to the measured USB layout and releases held keys on disconnect. A separate app checks the linked Secure Connections Only configuration at security level 4. Neither starts the radio or USB. | [Keyboard core](prototype/README.md) · [Security profile](checks/central_profile/README.md) |
 
-## Not included
+## Run the checks without a receiver
 
-- Firmware images. They are Logitech's software and are not redistributable here. The download
-  sources are listed in `docs/findings.md`.
-- Capture files or memory dumps containing pairing keys.
-- Serial numbers of the receiver under test.
+From the repository root, with `uv`, Python 3.10+ and a C compiler (`cc`):
 
-## Licence
+```sh
+uv run tests/test_reference_hid.py -v
+uv run tests/test_keyboard_bridge.py -v
+uv run tests/test_softdevice_info.py -v
+```
 
-Original scripts and notes in this repository may be used under the MIT licence. Logitech and
-Logi Bolt are trademarks of Logitech, which is not affiliated with this project.
+These check the saved USB descriptors, keyboard press and release behavior, and firmware metadata parsing against synthetic packages. They do not open a USB device, change a pairing or require vendor firmware. To build and boot the keyboard app in QEMU, follow the [ESP-IDF 5.4.2 instructions](prototype/README.md#run).
+
+## Firmware and licence
+
+Vendor firmware is not redistributed. The [research notes](docs/findings.md) list download sources and hashes for readers who want to repeat the comparisons. Receiver serial numbers and captures containing pairing keys are outside the scope of the published evidence.
+
+The original scripts and notes may be used under the MIT licence. Logitech and Logi Bolt are trademarks of Logitech. This project is independent of Logitech.
