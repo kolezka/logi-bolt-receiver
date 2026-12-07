@@ -1,0 +1,5 @@
+idf_component_register(SRCS "peer.c" INCLUDE_DIRS "." PRIV_REQUIRES bt nvs_flash esp_driver_usb_serial_jtag)
+if("$ENV{LINK_FIXTURE_DIR}" STREQUAL "" OR NOT EXISTS "$ENV{LINK_FIXTURE_DIR}/peer_fixture.h")
+    message(FATAL_ERROR "Generate private peer fixture first")
+endif()
+target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{LINK_FIXTURE_DIR}")
