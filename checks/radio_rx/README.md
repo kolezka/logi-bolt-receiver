@@ -4,6 +4,18 @@ This standalone ESP32-S3 bench test asks one question: does a known BLE advertis
 
 Build from this directory with `IDF_TARGET=esp32s3 idf.py build` in ESP-IDF 5.4.2. The firmware enables the NimBLE observer role only. On sync it opens one passive 30-second scan per boot. The application records a boolean match; it does not print peer addresses, names, RSSI or payloads. A failed initialization, interrupted window or host reset invalidates that run.
 
+## Physical result
+
+On 2026-12-07 a physical ESP32-S3 ran the same observer application on three separate boots. A Linux Bluetooth adapter registered a non-connectable test advertisement only during the middle run. All three UART logs reported project `radio_rx_check`, scan start and normal completion. Each window lasted 30,000 ms on the board clock.
+
+| Boot | Host test advertisement | S3 result |
+|---|---|---|
+| 1 | Off | Marker not seen |
+| 2 | On | Marker received 700 ms after scan start |
+| 3 | Off again | Marker not seen |
+
+The host released the advertisement after boot 2 and reported zero active advertising instances before boot 3. This establishes reception of the test advertisement. The 700 ms value is a single observation, not a latency benchmark. No keyboard participated; Bolt discovery, pairing and input remain untested. The radio test replaces the USB probe application; these results are not from one combined receiver firmware.
+
 ## Hardware procedure
 
 1. With the test advertiser **off**, reset the board. Require `passive window started` and `window complete: marker=not seen`. If the marker appears, the positive control will not distinguish the intended transmitter.
