@@ -1,8 +1,8 @@
 # Logi Bolt receiver research
 
-This project studies the Logi Bolt USB receiver (`046d:c548`) to find out whether an ESP32-S3 can replace it for an MX Keys Mini. **The prototype is not a working receiver.** It translates keyboard reports in memory but does not pair with a Bolt peripheral or send input to a computer.
+The goal is a USB receiver for the MX Keys Mini with responsiveness comparable to the original Logi Bolt (`046d:c548`). The keyboard pairs over BLE with an ESP32-S3, not with the computer. **The physical S3 has authenticated the keyboard and read its HID report map. It has not yet delivered a physical keystroke over USB.** See the [hardware results and remaining tests](docs/mx-keys-mini-hardware.md).
 
-A replacement must pair with the keyboard on a spare channel, leaving the original pairing intact. The computer must then receive a physical key press and release through the prototype's USB port, both before and after a power cycle, without pairing again. Connecting the keyboard to the computer's own Bluetooth does not count.
+A working receiver must deliver a physical press and release over USB and reconnect after a power cycle without fresh pairing. The original Bolt connection stays available for a latency comparison. This functional target does not require or establish proprietary Bolt pairing compatibility.
 
 ## What the evidence shows
 
