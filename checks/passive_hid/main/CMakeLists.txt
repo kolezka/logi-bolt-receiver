@@ -1,0 +1,7 @@
+idf_component_register(SRCS "probe.c" INCLUDE_DIRS ".")
+set(reference "${CMAKE_CURRENT_LIST_DIR}/../../../evidence/rd0.bin")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${reference}")
+file(READ "${reference}" report_hex HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," report_bytes "${report_hex}")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/reference_report.inc" "${report_bytes}\n")
+target_include_directories(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
