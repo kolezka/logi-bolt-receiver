@@ -1,0 +1,9 @@
+# Authenticated link bench
+
+This ESP32-S3 candidate is for one owned test peripheral, not a Logitech keyboard. It scans for the address and service in a private fixture, requests Secure Connections with MITM protection, and accepts only passkey display on the first pairing. The local wired console is the display. Do not record the console, publish the firmware binary, or register a system-wide agent that authorizes unrelated peers.
+
+The fresh path allows the fixture read only after an authenticated, encrypted 16-byte-key connection and a display prompt. On a later boot the app checks the peer identity in the store and refuses a new passkey exchange. A read on the fresh path is not evidence of persistence. The reboot control needs a fresh boot marker, exactly one existing fixture peer, no new pairing prompt on either endpoint, and one successful protected read. Keep other bonds intact. No HID reports are generated.
+
+Use the private fixture format from `../bench_link`. A full hardware test needs a keyboard-input-capable test peripheral and a characteristic requiring an authenticated encrypted read. The earlier cleartext Linux fixture is not a substitute. The software companion `../virtual_pairing.py` runs two Bumble devices over a process-local link and tests correct and wrong passkeys without writing keys to disk. Its controller does not verify a resumed peer's key, so its encryption event cannot prove hardware bond persistence.
+
+For the separate keyboard channel inventory, `../keyboard_channels.py` reads only HOSTS_INFO summary and per-channel status after identifying an already-paired MX Keys Mini. It does not fetch host names, rename the current host or switch channels. Missing, inconsistent, or unsupported replies must not be treated as an unused channel. A receiver device slot is not an Easy-Switch channel.

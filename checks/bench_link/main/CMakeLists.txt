@@ -1,0 +1,5 @@
+idf_component_register(SRCS "link.c" INCLUDE_DIRS "." PRIV_REQUIRES bt nvs_flash)
+if(NOT EXISTS "$ENV{LINK_FIXTURE_DIR}/bench_fixture.h" OR "$ENV{LINK_FIXTURE_DIR}" STREQUAL "")
+    message(FATAL_ERROR "Set LINK_FIXTURE_DIR to the private bench fixture directory")
+endif()
+target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{LINK_FIXTURE_DIR}")

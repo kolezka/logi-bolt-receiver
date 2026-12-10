@@ -1,0 +1,5 @@
+idf_component_register(SRCS "auth.c" INCLUDE_DIRS "." PRIV_REQUIRES bt nvs_flash esp_hw_support)
+if("$ENV{LINK_FIXTURE_DIR}" STREQUAL "" OR NOT EXISTS "$ENV{LINK_FIXTURE_DIR}/bench_fixture.h")
+    message(FATAL_ERROR "Use an owned private fixture")
+endif()
+target_include_directories(${COMPONENT_LIB} PRIVATE "$ENV{LINK_FIXTURE_DIR}")
