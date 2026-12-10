@@ -27,7 +27,14 @@ Built with ESP-IDF 5.4.2 (`espressif/idf` container, `idf.py build`).
 | Subscriptions | all 7 notifying reports accepted |
 | Key reports, central role only | 0 reports in every trial |
 | Key reports, GATT server enabled | 12 reports for 3x Shift and 3x Ctrl |
-| USB output | not yet tested; board was on the UART port |
+| USB output to Linux | 3x Shift and 3x Ctrl press/release, in order |
+| Bridge counters after two rounds | 1 connect, 0 disconnects, 24 USB reports sent, 0 failed |
+
+USB check: the S3 native port enumerated as `303a:4004`
+"Receiver research S3 BLE keyboard bridge". `host/events.py` read the events
+from that input device (not from the Bolt receiver) and `host/diag.py` read the
+counters through the feature report. The full chain MX Keys Mini → BLE → S3 →
+USB → Linux works. Only Shift and Ctrl were tested.
 
 The keyboard sent no key reports until the bridge also ran a GATT server
 (`CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y` plus `ble_svc_gap_init` and
@@ -40,3 +47,5 @@ and the working build; a revert test has not been run.
   right after the passkey is shown. The same passkey flow in `mx_central` works,
   so pair with that firmware and then flash this one. Cause not found yet.
 - Latency against the Bolt receiver is not measured.
+- Reconnect after a power loss and keys other than Shift and Ctrl are not
+  tested yet.
